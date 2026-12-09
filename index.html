@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="color-scheme" content="dark light" />
+  <title>TypeFlow — Typing Test</title>
+  <meta name="description" content="A fast, minimal typing test with live WPM, accuracy, and personalized coaching." />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%238b7bff'/%3E%3Ctext x='50' y='70' font-size='58' text-anchor='middle' fill='%230b0d12' font-family='monospace' font-weight='bold'%3ET%3C/text%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="#" aria-label="TypeFlow home">
+      <span class="brand__mark" aria-hidden="true">⌨</span>
+      <span>TypeFlow</span>
+    </a>
+    <nav class="topbar__actions" aria-label="Site actions">
+      <button class="icon-btn" id="statsBtn" type="button" title="Your stats">
+        <span aria-hidden="true">📊</span><span class="icon-btn__label">Stats</span>
+      </button>
+      <button class="icon-btn" id="themeBtn" type="button" title="Change theme">
+        <span aria-hidden="true">🎨</span><span class="icon-btn__label">Theme</span>
+      </button>
+      <button class="icon-btn" id="settingsBtn" type="button" title="Settings">
+        <span aria-hidden="true">⚙️</span><span class="icon-btn__label">Settings</span>
+      </button>
+    </nav>
+  </header>
+
+  <main class="app">
+    <section class="test" id="testSection">
+      <div class="toolbar">
+        <div class="modes" role="group" aria-label="Test mode" id="modeSwitch">
+          <button class="mode" type="button" data-mode="words">Words</button>
+          <button class="mode" type="button" data-mode="quote">Quote</button>
+        </div>
+        <div class="modes" role="group" aria-label="Test duration" id="durationGroup">
+          <button class="mode" type="button" data-duration="15">15</button>
+          <button class="mode" type="button" data-duration="30">30</button>
+          <button class="mode" type="button" data-duration="60">60</button>
+          <button class="mode" type="button" data-duration="120">120</button>
+        </div>
+        <span class="badge" id="drillBadge" hidden>Focused drill</span>
+      </div>
+
+      <div class="categories" id="categoryBar" role="group" aria-label="Word category"></div>
+      <p class="quote-meta" id="quoteMeta" hidden></p>
+
+      <div class="statsbar" id="liveStats">
+        <div class="stat-mini">
+          <span class="stat-mini__v" id="liveTimer">30s</span>
+          <span class="stat-mini__l">time</span>
+        </div>
+        <div class="stat-mini">
+          <span class="stat-mini__v" id="liveWpm">0</span>
+          <span class="stat-mini__l">wpm</span>
+        </div>
+        <div class="stat-mini">
+          <span class="stat-mini__v" id="liveAcc">100%</span>
+          <span class="stat-mini__l">accuracy</span>
+        </div>
+      </div>
+
+      <div class="test-area" id="testArea">
+        <div class="words-viewport" id="wordsViewport">
+          <div class="words" id="words"></div>
+        </div>
+        <div class="start-hint" id="startHint"><span>Start typing to begin</span></div>
+      </div>
+
+      <div class="test-footer">
+        <button class="btn btn--ghost" id="restartBtn" type="button">Restart <kbd>Esc</kbd></button>
+        <span class="hint">Type the words · <kbd>Space</kbd> next · <kbd>Backspace</kbd> to fix</span>
+      </div>
+    </section>
+
+    <section class="results" id="results" hidden aria-live="polite">
+      <p class="eyebrow">Result</p>
+      <h2 class="results__title">Test complete</h2>
+
+      <div class="results__grid">
+        <div class="stat stat--hero">
+          <span class="stat__value" id="rWpm">0</span>
+          <span class="stat__label">words / min</span>
+        </div>
+        <div class="stat">
+          <span class="stat__value" id="rAcc">0%</span>
+          <span class="stat__label">accuracy</span>
+        </div>
+        <div class="stat">
+          <span class="stat__value" id="rRaw">0</span>
+          <span class="stat__label">raw wpm</span>
+        </div>
+        <div class="stat">
+          <span class="stat__value" id="rCons">0%</span>
+          <span class="stat__label">consistency</span>
+        </div>
+        <div class="stat">
+          <span class="stat__value" id="rTime">0s</span>
+          <span class="stat__label">time</span>
+        </div>
+      </div>
+      <p class="chars-detail" id="rCharsDetail"></p>
+
+      <div class="coach">
+        <div class="coach__head">
+          <h3>Coach</h3>
+          <button class="btn btn--ghost" id="drillBtn" type="button" hidden>Practice weak keys</button>
+        </div>
+        <ul class="tips" id="tips"></ul>
+      </div>
+
+      <div class="results__actions">
+        <button class="btn btn--primary" id="againBtn" type="button">Next test <kbd>Tab</kbd></button>
+      </div>
+    </section>
+
+    <dialog class="modal" id="settingsDialog" aria-labelledby="settingsTitle">
+      <div class="modal__card">
+        <header class="modal__head">
+          <h2 id="settingsTitle">Settings</h2>
+          <button class="icon-btn icon-btn--sm" type="button" data-close aria-label="Close settings">✕</button>
+        </header>
+
+        <div class="field">
+          <label for="sDuration">Test duration</label>
+          <select id="sDuration">
+            <option value="15">15 seconds</option>
+            <option value="30">30 seconds</option>
+            <option value="60">60 seconds</option>
+            <option value="120">120 seconds</option>
+          </select>
+        </div>
+
+        <div class="field">
+          <span class="field__label">Theme</span>
+          <div class="theme-options" id="themeOptions" role="group" aria-label="Theme">
+            <button type="button" class="theme-chip" data-theme="dark">Dark</button>
+            <button type="button" class="theme-chip" data-theme="light">Light</button>
+            <button type="button" class="theme-chip" data-theme="nord">Nord</button>
+            <button type="button" class="theme-chip" data-theme="rose">Rose</button>
+          </div>
+        </div>
+
+        <label class="switch"><input type="checkbox" id="sPunct" /><span class="switch__track"></span><span class="switch__label">Punctuation</span></label>
+        <label class="switch"><input type="checkbox" id="sNumbers" /><span class="switch__track"></span><span class="switch__label">Numbers</span></label>
+        <label class="switch"><input type="checkbox" id="sSound" /><span class="switch__track"></span><span class="switch__label">Sound on errors</span></label>
+        <label class="switch"><input type="checkbox" id="sLive" /><span class="switch__track"></span><span class="switch__label">Show live stats</span></label>
+
+        <p class="modal__hint">Changes save automatically to this browser.</p>
+      </div>
+    </dialog>
+
+    <dialog class="modal modal--wide" id="statsDialog" aria-labelledby="statsTitle">
+      <div class="modal__card">
+        <header class="modal__head">
+          <h2 id="statsTitle">Your progress</h2>
+          <button class="icon-btn icon-btn--sm" type="button" data-close aria-label="Close stats">✕</button>
+        </header>
+
+        <div class="summary" id="statsSummary"></div>
+
+        <div class="chart-wrap">
+          <canvas id="wpmChart" height="200"></canvas>
+          <p class="chart-empty" id="chartEmpty" hidden>No results yet — finish a test to see your progress.</p>
+        </div>
+
+        <h3 class="history__title">Recent tests</h3>
+        <div class="history" id="historyList"></div>
+
+        <button class="btn btn--danger" type="button" id="clearStats">Clear history</button>
+      </div>
+    </dialog>
+  </main>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>

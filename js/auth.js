@@ -106,6 +106,32 @@ export async function signUpWithPassword(email, password) {
 
 export async function signInWithGoogle() {
   const supabase = await getClient();
+
+  // Preflight: if the Google provider isn't enabled in the Supabase
+  // dashboard, the OAuth redirect strands users on a raw JSON error page.
+  // Ask the authorize endpoint first (manual redirect) and surface a
+  // friendly message instead. If the preflight itself fails, fall through
+  // to the normal redirect rather than blocking sign-in.
+  try {
+    const authorizeUrl = `${SUPABASE_URL.trim()}/auth/v1/authorize?provider=google&redirect_to=${encodeURIComponent(redirectUrl())}`;
+    const res = await fetch(authorizeUrl, { redirect: "manual" });
+
+    if (res.status === 400) {
+      const body = await res.text().catch(() => "");
+      if (/provider is not enabled|unsupported provider/i.test(body)) {
+        return {
+          data: {},
+          error: {
+            code: "provider_disabled",
+            message: "Unsupported provider: provider is not enabled",
+          },
+        };
+      }
+    }
+  } catch {
+    // Network/CORS hiccup on the preflight only: proceed with the redirect.
+  }
+
   return supabase.auth.signInWithOAuth({
     provider: "google",
     options: { redirectTo: redirectUrl() },

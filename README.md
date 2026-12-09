@@ -29,7 +29,11 @@ To turn on real sign-in:
 
 1. Create a free project at [supabase.com](https://supabase.com).
 2. In **Project Settings → API**, copy the **Project URL** and the **anon
-   public** key into `js/config.js`.
+   public / publishable** key into `js/config.js`. This site has no build
+   step, so a browser cannot read `.env` or `process.env` — the values must
+   live directly in `js/config.js`. That is safe: the anon/publishable key is
+   designed to be public (it is not a secret), but never put the
+   `service_role` key there.
 3. Under **Authentication → Providers**, make sure **Email** is enabled
    (it is by default) and set up **Google**:
    - In Google Cloud Console create an OAuth **Web application** client.

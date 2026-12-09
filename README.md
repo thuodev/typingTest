@@ -1,8 +1,9 @@
 # TypeFlow — Typing Test
 
 A fast, dependency-free typing test with live WPM/accuracy, themeable UI, a
-personal coach that turns your mistakes into practice advice, and progress
-tracking stored in your browser.
+personal coach that turns your mistakes into practice advice, progress tracking
+stored in your browser, and optional accounts (email/password or Google) backed
+by Supabase.
 
 ## Run it
 
@@ -16,10 +17,40 @@ python3 -m http.server 8000
 ```
 
 Any static host works too (GitHub Pages, Netlify, Vercel). There is no build
-step and no dependencies.
+step and nothing to install; the Supabase SDK is fetched from a CDN at runtime
+only when sign-in is configured.
+
+### Enable accounts
+
+The app ships with auth turned off so it runs out of the box. Until you add
+credentials, the sign-in screen offers **Preview the test without an account**.
+
+To turn on real sign-in:
+
+1. Create a free project at [supabase.com](https://supabase.com).
+2. In **Project Settings → API**, copy the **Project URL** and the **anon
+   public** key into `js/config.js`.
+3. Under **Authentication → Providers**, make sure **Email** is enabled
+   (it is by default) and set up **Google**:
+   - In Google Cloud Console create an OAuth **Web application** client.
+   - Authorized JavaScript origin: `http://localhost:8000` (and your
+     production origin).
+   - Authorized redirect URI:
+     `https://<your-project-ref>.supabase.co/auth/v1/callback`.
+   - Paste the Google client ID and secret into the Supabase Google provider.
+4. Under **Authentication → URL Configuration**, set the Site URL and add
+   `http://localhost:8000` (and your production URL) to the redirect allow
+   list.
+5. Reload the page. Email/password, email confirmation, password reset, and
+   **Continue with Google** all work from there.
+
+The anon key is designed to be public: it only grants what your Row Level
+Security policies allow. Never put the `service_role` key in client code.
 
 ## How to use
 
+- **Sign in** with email and password, create an account, or continue with
+  Google. **Sign out** lives in the account menu in the top-right corner.
 - **Start typing** on the page — the test begins on your first keystroke.
 - `Space` moves to the next word, `Backspace` fixes the current word, `Esc`
   starts a fresh test.
@@ -37,8 +68,12 @@ step and no dependencies.
 ## Project layout
 
 ```
-index.html            markup for the test, results, and dialogs
+index.html            markup for the sign-in screen, test, results, and dialogs
 css/styles.css        theme tokens, layout, components, animations
+js/main.js            entry point: resolves the session, gates the app
+js/config.js          Supabase project URL + anon key (blank by default)
+js/auth.js            Supabase client loading, sign-in/up/out, error messages
+js/auth-screen.js     sign-in/up UI, validation, Google + reset flows
 js/app.js             wiring: events, DOM rendering, lifecycle
 js/engine.js          typing state machine, timer, WPM/accuracy math
 js/words.js           word banks by category, generators, focused drills
@@ -49,6 +84,9 @@ js/settings.js        settings dialog controls
 js/storage.js         versioned localStorage helpers
 js/ui.js              theme + formatting helpers
 ```
+
+`app.js` exports `startApp()` instead of booting itself, so nothing related to
+the typing test initialises until `main.js` has a session.
 
 ## How the numbers are calculated
 
@@ -61,8 +99,15 @@ js/ui.js              theme + formatting helpers
 
 ## Notes & limitations
 
-- Results and settings live in `localStorage` under the `tt.v1.*` namespace and
-  are capped at the last 200 results.
+- Authentication is handled entirely by Supabase Auth (PKCE flow for OAuth).
+  The page never sees or stores your password; Supabase holds the session.
+  PKCE needs a secure context, so use `http://localhost` or HTTPS (not a plain
+  HTTP LAN address).
+- Results and settings still live in `localStorage` under the `tt.v1.*`
+  namespace and are capped at the last 200 results. Signing in gates the app
+  but does not sync results between devices yet.
+- If `js/config.js` is left blank, the sign-in screen shows setup instructions
+  plus a local preview button; no network auth calls are made.
 - Physical keyboards are the primary target. Mobile soft-keyboard input is
   best-effort and may not capture every key on all devices.
 - Backspace only edits the current word; you can't return to a completed word.

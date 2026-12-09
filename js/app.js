@@ -50,6 +50,7 @@ let isDrill = false;
 let activeMode = settings.mode === "quote" ? "quote" : "words";
 let isTimed = activeMode === "words";
 let lastQuoteText = "";
+let appStarted = false;
 
 /* ---------------- audio ---------------- */
 let audioCtx = null;
@@ -381,6 +382,7 @@ function openStats() {
 
 /* ---------------- events ---------------- */
 function onKeyDown(event) {
+  if (!appStarted) return;
   if (document.querySelector("dialog[open]")) return;
   const tag = event.target?.tagName;
   if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
@@ -475,9 +477,15 @@ window.addEventListener("resize", () => {
 });
 
 /* ---------------- init ---------------- */
-applyTheme(settings.theme);
-updateModeButtons();
-buildCategoryBar();
-liveStatsEl.hidden = !settings.liveStats;
-startTest();
+// Called by main.js once a session exists (or preview mode is chosen).
+export function startApp() {
+  if (appStarted) return;
+  appStarted = true;
+
+  applyTheme(settings.theme);
+  updateModeButtons();
+  buildCategoryBar();
+  liveStatsEl.hidden = !settings.liveStats;
+  startTest();
+}
 

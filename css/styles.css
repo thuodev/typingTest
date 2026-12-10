@@ -322,6 +322,24 @@ kbd {
   min-height: 150px;
 }
 
+/* Invisible soft-keyboard capture field (touch devices only focus it).
+   16px font prevents iOS focus zoom; opacity 0 keeps it invisible while
+   still being a real, focusable input so the keyboard opens. */
+.mobile-input {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: transparent;
+  font-size: 16px;
+  opacity: 0;
+  pointer-events: none;
+}
+
 .words-viewport {
   position: relative;
   overflow: hidden;

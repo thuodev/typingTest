@@ -45,6 +45,7 @@ const resultsTitle = resultsSection.querySelector(".results__title");
 const settingsDialog = document.getElementById("settingsDialog");
 const statsDialog = document.getElementById("statsDialog");
 const statsSummary = document.getElementById("statsSummary");
+const syncNoteEl = document.getElementById("syncNote");
 const wpmChart = document.getElementById("wpmChart");
 const chartEmpty = document.getElementById("chartEmpty");
 const historyList = document.getElementById("historyList");
@@ -442,6 +443,13 @@ function renderStats(results) {
   });
 }
 
+function setSyncNote(kind, message) {
+  if (!syncNoteEl) return;
+  syncNoteEl.hidden = !message;
+  syncNoteEl.dataset.kind = message ? kind : "";
+  syncNoteEl.textContent = message || "";
+}
+
 function openStats() {
   const local = getResults();
   renderStats(local);
@@ -451,21 +459,34 @@ function openStats() {
   });
 
   // Signed in: refresh from the cloud in the background and re-render.
-  if (!currentUser) return;
+  if (!currentUser) {
+    setSyncNote("", "");
+    return;
+  }
+  setSyncNote("info", "Syncing with the cloud…");
   fetchCloudResults(currentUser.id)
     .then(({ rows, error }) => {
       if (error || !rows) {
         if (error) warnCloud("fetch results", error);
+        setSyncNote(
+          "error",
+          "Cloud sync unavailable — showing this device's results only. " +
+            "In Supabase, re-run supabase/results.sql in the SQL Editor (it grants access), then reopen Stats."
+        );
         return;
       }
       const merged = mergeResults(getResults(), rows);
       setResults(merged);
       renderStats(merged);
+      setSyncNote("ok", "Synced with your account — results follow you across devices.");
       requestAnimationFrame(() => {
         if (merged.length) drawWpmChart(wpmChart, merged);
       });
     })
-    .catch((error) => warnCloud("fetch results", error));
+    .catch((error) => {
+      warnCloud("fetch results", error);
+      setSyncNote("error", "Cloud sync unavailable — showing this device's results only.");
+    });
 }
 
 /* ---------------- events ---------------- */

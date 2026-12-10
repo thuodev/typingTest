@@ -7,8 +7,17 @@ import {
   saveSettings,
   getResults,
   addResult,
+  setResults,
   clearResults,
 } from "./storage.js";
+import {
+  fetchCloudResults,
+  insertResults,
+  deleteCloudResults,
+  mergeResults,
+  missingResults,
+  isMissingTable,
+} from "./sync.js";
 import { applyTheme, nextTheme, formatSeconds } from "./ui.js";
 import { buildStatsView, drawWpmChart } from "./stats.js";
 import { initSettingsUI } from "./settings.js";
@@ -51,6 +60,8 @@ let activeMode = settings.mode === "quote" ? "quote" : "words";
 let isTimed = activeMode === "words";
 let lastQuoteText = "";
 let appStarted = false;
+let currentUser = null;
+let cloudSynced = false;
 
 /* ---------------- audio ---------------- */
 let audioCtx = null;
@@ -250,7 +261,7 @@ function startTest({ drill = false, weak = [] } = {}) {
 function handleFinish(result) {
   lastResult = result;
 
-  addResult({
+  const record = {
     timestamp: result.timestamp,
     mode: result.mode,
     duration: result.duration,
@@ -259,7 +270,16 @@ function handleFinish(result) {
     accuracy: result.accuracy,
     consistency: result.consistency,
     chars: result.chars,
-  });
+  };
+  addResult(record);
+
+  // Signed in? Mirror the result to the cloud (fire-and-forget; local
+  // storage above already guarantees the stats view works offline).
+  if (currentUser) {
+    insertResults(currentUser.id, [record]).then(({ error }) => {
+      if (error) warnCloud("could not save result to the cloud", error);
+    });
+  }
 
   renderResults(result);
   testSection.hidden = true;
@@ -365,19 +385,80 @@ const settingsUI = initSettingsUI({
   setSettings,
 });
 
+/* ---------------- cloud sync ---------------- */
+// Best-effort: any failure (table not created yet, offline) leaves the
+// localStorage copy untouched and usable.
+
+function warnCloud(action, error) {
+  if (isMissingTable(error)) {
+    console.warn(
+      `TypeFlow: cloud sync skipped (${action}) — run supabase/results.sql in the Supabase SQL editor to enable it.`,
+      error.message
+    );
+  } else {
+    console.warn(`TypeFlow: cloud sync failed (${action}).`, error?.message || error);
+  }
+}
+
+/** Pull cloud history, push anything local that's missing, merge both ways. */
+async function syncWithCloud() {
+  if (!currentUser) return;
+
+  try {
+    const { rows, error } = await fetchCloudResults(currentUser.id);
+    if (error) {
+      warnCloud("fetch results", error);
+      return;
+    }
+
+    const local = getResults();
+    const missing = missingResults(local, rows);
+    if (missing.length) {
+      const { error: insertError } = await insertResults(currentUser.id, missing);
+      if (insertError) warnCloud("upload local results", insertError);
+    }
+
+    setResults(mergeResults(local, rows));
+    cloudSynced = true;
+  } catch (error) {
+    warnCloud("sync results", error);
+  }
+}
+
 /* ---------------- stats ---------------- */
-function openStats() {
-  const results = getResults();
+function renderStats(results) {
   buildStatsView(results, {
     summary: statsSummary,
     canvas: wpmChart,
     empty: chartEmpty,
     list: historyList,
   });
+}
+
+function openStats() {
+  const local = getResults();
+  renderStats(local);
   if (!statsDialog.open) statsDialog.showModal();
   requestAnimationFrame(() => {
-    if (results.length) drawWpmChart(wpmChart, results);
+    if (local.length) drawWpmChart(wpmChart, local);
   });
+
+  // Signed in: refresh from the cloud in the background and re-render.
+  if (!currentUser) return;
+  fetchCloudResults(currentUser.id)
+    .then(({ rows, error }) => {
+      if (error || !rows) {
+        if (error) warnCloud("fetch results", error);
+        return;
+      }
+      const merged = mergeResults(getResults(), rows);
+      setResults(merged);
+      renderStats(merged);
+      requestAnimationFrame(() => {
+        if (merged.length) drawWpmChart(wpmChart, merged);
+      });
+    })
+    .catch((error) => warnCloud("fetch results", error));
 }
 
 /* ---------------- events ---------------- */
@@ -451,9 +532,13 @@ for (const btn of document.querySelectorAll("[data-duration]")) {
   });
 }
 
-document.getElementById("clearStats").addEventListener("click", () => {
+document.getElementById("clearStats").addEventListener("click", async () => {
   if (!confirm("Delete all saved results? This can't be undone.")) return;
   clearResults();
+  if (currentUser) {
+    const { error } = await deleteCloudResults(currentUser.id).catch((e) => ({ error: e }));
+    if (error) warnCloud("delete cloud results", error);
+  }
   openStats();
 });
 
@@ -478,14 +563,21 @@ window.addEventListener("resize", () => {
 
 /* ---------------- init ---------------- */
 // Called by main.js once a session exists (or preview mode is chosen).
-export function startApp() {
+// `user` is null in preview mode; when signed in, results sync to Supabase.
+export function startApp(user = null) {
   if (appStarted) return;
   appStarted = true;
+  currentUser = user;
 
   applyTheme(settings.theme);
   updateModeButtons();
   buildCategoryBar();
   liveStatsEl.hidden = !settings.liveStats;
   startTest();
+
+  if (currentUser && !cloudSynced) {
+    cloudSynced = true;
+    syncWithCloud();
+  }
 }
 

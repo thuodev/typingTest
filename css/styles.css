@@ -776,6 +776,20 @@ select {
   margin-bottom: 18px;
 }
 
+.sync-note {
+  margin: -6px 0 14px;
+  padding: 9px 12px;
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--error);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  color: var(--muted);
+  font-size: 0.8rem;
+  line-height: 1.45;
+}
+
+.sync-note[data-kind="ok"] { border-left-color: var(--ok); }
+
 .sum {
   display: flex;
   flex-direction: column;

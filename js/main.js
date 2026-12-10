@@ -49,7 +49,7 @@ function enterApp(user) {
   appStarted = true;
 
   try {
-    startApp();
+    startApp(user);
   } catch (error) {
     console.error("TypeFlow failed to start:", error);
   }

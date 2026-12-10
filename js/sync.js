@@ -96,14 +96,17 @@ export async function deleteCloudResults(userId) {
   return { error };
 }
 
-/** True when the `results` table hasn't been created yet (schema not run). */
+/** True when the `results` table/schema isn't ready yet (not created, or
+ *  grants missing — both fixed by running supabase/results.sql). */
 export function isMissingTable(error) {
   if (!error) return false;
   const code = String(error.code ?? "");
   const message = String(error.message ?? "").toLowerCase();
   return (
     code === "42P01" ||
+    code === "42501" ||
     code === "PGRST205" ||
+    message.includes("permission denied") ||
     message.includes("could not find the table") ||
     (message.includes("results") && message.includes("does not exist"))
   );

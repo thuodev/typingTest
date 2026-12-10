@@ -1,0 +1,26 @@
+# Netlify deployment for TypeFlow (static site, no build step).
+# Deploy the project root as the publish directory:
+#   drag-and-drop  -> zip this folder (index.html at the zip root)
+#   CLI            -> netlify deploy --prod --dir=.
+
+[build]
+  publish = "."
+
+# Sensible defaults that don't interfere with Supabase/Google auth flows.
+[[headers]]
+  for = "/*"
+  [headers.values]
+    X-Content-Type-Options = "nosniff"
+    Referrer-Policy = "strict-origin-when-cross-origin"
+    Permissions-Policy = "camera=(), microphone=(), geolocation=()"
+
+# CSS/JS filenames aren't hashed, so keep caching short and revalidatable.
+[[headers]]
+  for = "/css/*"
+  [headers.values]
+    Cache-Control = "public, max-age=300, must-revalidate"
+
+[[headers]]
+  for = "/js/*"
+  [headers.values]
+    Cache-Control = "public, max-age=300, must-revalidate"

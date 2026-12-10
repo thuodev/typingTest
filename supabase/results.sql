@@ -42,3 +42,8 @@ create policy "own results insert" on public.results
 create policy "own results delete" on public.results
   for delete to authenticated
   using (auth.uid() = user_id);
+
+-- Table-level privileges are required in addition to RLS policies:
+-- without these, PostgREST rejects signed-in queries with 42501
+-- (permission denied) before any policy is evaluated.
+grant select, insert, update, delete on public.results to authenticated;

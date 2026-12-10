@@ -180,6 +180,18 @@ kbd {
 
 .icon-btn__label { font-weight: 600; }
 
+/* Theme toggle: moon in dark themes, sun in the light theme (driven
+   purely by the root data-theme attribute applyTheme() maintains). */
+.theme-icon {
+  width: 15px;
+  height: 15px;
+  flex: none;
+}
+
+.icon-sun { display: none; }
+:root[data-theme="light"] .icon-sun { display: block; }
+:root[data-theme="light"] .icon-moon { display: none; }
+
 /* ---------- layout ---------- */
 .app {
   max-width: var(--maxw);

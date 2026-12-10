@@ -45,7 +45,11 @@ To turn on real sign-in:
 4. Under **Authentication → URL Configuration**, set the Site URL and add
    `http://localhost:8000` (and your production URL) to the redirect allow
    list.
-5. Reload the page. Email/password, email confirmation, password reset, and
+5. (Optional, enables cross-device stats) In the Supabase **SQL Editor**,
+   run `supabase/results.sql` once. It creates a per-user `results` table
+   with Row Level Security so each account only sees its own rows. Until
+   you run it, the app simply keeps stats in `localStorage`.
+6. Reload the page. Email/password, email confirmation, password reset, and
    **Continue with Google** all work from there.
 
 The anon key is designed to be public: it only grants what your Row Level
@@ -78,6 +82,8 @@ js/main.js            entry point: resolves the session, gates the app
 js/config.js          Supabase project URL + anon key (blank by default)
 js/auth.js            Supabase client loading, sign-in/up/out, error messages
 js/auth-screen.js     sign-in/up UI, validation, Google + reset flows
+js/sync.js            Supabase results sync (merge/push/pull, fails soft)
+supabase/results.sql  results table + RLS policies (run once in SQL Editor)
 js/app.js             wiring: events, DOM rendering, lifecycle
 js/engine.js          typing state machine, timer, WPM/accuracy math
 js/words.js           word banks by category, generators, focused drills
@@ -107,9 +113,11 @@ the typing test initialises until `main.js` has a session.
   The page never sees or stores your password; Supabase holds the session.
   PKCE needs a secure context, so use `http://localhost` or HTTPS (not a plain
   HTTP LAN address).
-- Results and settings still live in `localStorage` under the `tt.v1.*`
-  namespace and are capped at the last 200 results. Signing in gates the app
-  but does not sync results between devices yet.
+- Results live in `localStorage` under the `tt.v1.*` namespace (capped at the
+  last 200) and, when signed in and `supabase/results.sql` has been run,
+  also in Supabase — pushed on finish and merged on sign-in / when opening
+  Stats, deduped by timestamp. Settings are still per-browser. If the table
+  doesn't exist yet, sync fails soft and local stats keep working.
 - If `js/config.js` is left blank, the sign-in screen shows setup instructions
   plus a local preview button; no network auth calls are made.
 - Physical keyboards are the primary target. Mobile soft-keyboard input is

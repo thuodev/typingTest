@@ -24,6 +24,8 @@ import { initSettingsUI } from "./settings.js";
 
 /* ---------------- DOM ---------------- */
 const testSection = document.getElementById("testSection");
+const testAreaEl = document.getElementById("testArea");
+const mobileInput = document.getElementById("mobileInput");
 const resultsSection = document.getElementById("results");
 const wordsViewport = document.getElementById("wordsViewport");
 const wordsEl = document.getElementById("words");
@@ -256,6 +258,10 @@ function startTest({ drill = false, weak = [] } = {}) {
   if (!document.querySelector("dialog[open]")) {
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
+
+  // On touch devices, (re)open the soft keyboard for the new test. Called
+  // from tap/click handlers this counts as a user gesture on mobile.
+  if (isTouchDevice && !document.querySelector("dialog[open]")) focusMobileInput();
 }
 
 function handleFinish(result) {
@@ -282,6 +288,7 @@ function handleFinish(result) {
   }
 
   renderResults(result);
+  blurMobileInput();
   testSection.hidden = true;
   resultsSection.hidden = false;
   beep(660, 0.14, "sine", 0.04);
@@ -462,6 +469,107 @@ function openStats() {
 }
 
 /* ---------------- events ---------------- */
+/* ---------------- touch / soft-keyboard input ---------------- */
+// Phones' virtual keyboards don't reliably fire `keydown`, so on touch
+// devices the test area focuses a hidden input and we translate
+// `beforeinput` (insertText / deleteContentBackward) — with an `input`
+// diff as fallback — into the same engine calls hardware keys use.
+// Desktop is untouched: the bridge only arms on coarse-pointer devices.
+
+const isTouchDevice =
+  window.matchMedia("(pointer: coarse)").matches || "ontouchstart" in window;
+
+let lastBeforeInputAt = 0;
+
+function canType() {
+  return (
+    appStarted &&
+    resultsSection.hidden &&
+    !document.querySelector("dialog[open]")
+  );
+}
+
+function feedChar(ch) {
+  if (ch === " ") {
+    engine.handleSpace();
+  } else if (ch.length === 1) {
+    if (engine.handleChar(ch)) beep(180, 0.05, "square", 0.02);
+  }
+}
+
+function feedText(text) {
+  for (const ch of text) feedChar(ch);
+}
+
+function focusMobileInput() {
+  if (!isTouchDevice) return;
+  mobileInput.value = "";
+  try {
+    mobileInput.focus({ preventScroll: true });
+  } catch {
+    mobileInput.focus();
+  }
+}
+
+function blurMobileInput() {
+  if (isTouchDevice && document.activeElement === mobileInput) mobileInput.blur();
+}
+
+function setupMobileInput() {
+  if (!isTouchDevice) return;
+
+  testAreaEl.addEventListener("pointerdown", () => {
+    if (canType()) focusMobileInput();
+  });
+  // Fallbacks for engines/webviews where tap doesn't surface pointerdown.
+  testAreaEl.addEventListener("click", () => {
+    if (canType()) focusMobileInput();
+  });
+  testAreaEl.addEventListener("touchend", () => {
+    if (canType()) focusMobileInput();
+  }, { passive: true });
+
+  mobileInput.addEventListener("beforeinput", (event) => {
+    lastBeforeInputAt = Date.now();
+    if (!canType()) return;
+
+    const type = event.inputType;
+    if (
+      type === "insertText" ||
+      type === "insertCompositionText" ||
+      type === "insertFromPaste" ||
+      type === "insertReplacementText"
+    ) {
+      if (event.data) {
+        event.preventDefault();
+        feedText(event.data);
+      }
+    } else if (type === "deleteContentBackward" || type === "deleteContentForward") {
+      event.preventDefault();
+      engine.backspace();
+    }
+  });
+
+  // Keyboards that skip beforeinput still fire `input`; the field is kept
+  // empty, so whatever value appears is exactly the typed text.
+  mobileInput.addEventListener("input", () => {
+    const value = mobileInput.value;
+    mobileInput.value = "";
+    if (Date.now() - lastBeforeInputAt < 80 || !value) return;
+    if (canType()) feedText(value);
+  });
+
+  // Hardware keyboards paired with a phone/tablet: the global keydown
+  // handler ignores INPUT targets (beforeinput covers them), but keep
+  // Escape-to-restart working while the hidden field has focus.
+  mobileInput.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") {
+      event.preventDefault();
+      startTest();
+    }
+  });
+}
+
 function onKeyDown(event) {
   if (!appStarted) return;
   if (document.querySelector("dialog[open]")) return;
@@ -507,8 +615,14 @@ function onKeyDown(event) {
   }
 }
 
-document.getElementById("settingsBtn").addEventListener("click", () => settingsUI.open());
-document.getElementById("statsBtn").addEventListener("click", openStats);
+document.getElementById("settingsBtn").addEventListener("click", () => {
+  blurMobileInput();
+  settingsUI.open();
+});
+document.getElementById("statsBtn").addEventListener("click", () => {
+  blurMobileInput();
+  openStats();
+});
 document.getElementById("themeBtn").addEventListener("click", () => {
   setSettings({ theme: nextTheme(settings.theme) });
 });
@@ -572,6 +686,7 @@ export function startApp(user = null) {
   applyTheme(settings.theme);
   updateModeButtons();
   buildCategoryBar();
+  setupMobileInput();
   liveStatsEl.hidden = !settings.liveStats;
   startTest();
 

@@ -54,6 +54,12 @@ export function addResult(result) {
   writeJSON(RESULTS_KEY, results.slice(-MAX_RESULTS));
 }
 
+/** Replace the stored list (used after merging cloud results). */
+export function setResults(results) {
+  const sorted = [...results].sort((a, b) => a.timestamp - b.timestamp);
+  writeJSON(RESULTS_KEY, sorted.slice(-MAX_RESULTS));
+}
+
 export function clearResults() {
   writeJSON(RESULTS_KEY, []);
 }

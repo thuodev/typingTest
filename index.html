@@ -148,6 +148,9 @@
       </div>
 
       <div class="test-area" id="testArea">
+        <!-- Soft-keyboard bridge: invisible on touch devices, captures
+             beforeinput/input so phones can drive the same engine. -->
+        <input class="mobile-input" id="mobileInput" type="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" aria-label="Typing area for touch keyboards" />
         <div class="words-viewport" id="wordsViewport">
           <div class="words" id="words"></div>
         </div>

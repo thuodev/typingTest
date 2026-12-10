@@ -120,6 +120,8 @@ the typing test initialises until `main.js` has a session.
   doesn't exist yet, sync fails soft and local stats keep working.
 - If `js/config.js` is left blank, the sign-in screen shows setup instructions
   plus a local preview button; no network auth calls are made.
-- Physical keyboards are the primary target. Mobile soft-keyboard input is
-  best-effort and may not capture every key on all devices.
+- Touch devices: tapping the test area opens the soft keyboard via a hidden
+  input bridge (`beforeinput`/`input` events feed the same engine as hardware
+  keys). Very old mobile browsers without `beforeinput` support may miss
+  soft-keyboard Backspace; a physical keyboard always works.
 - Backspace only edits the current word; you can't return to a completed word.
